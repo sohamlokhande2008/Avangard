@@ -1,0 +1,23 @@
+[
+  "tests/test_dqn.py::test_network_batch_input",
+  "tests/test_dqn.py::test_network_has_trainable_parameters",
+  "tests/test_dqn.py::test_network_output_is_finite",
+  "tests/test_dqn.py::test_network_output_shape",
+  "tests/test_dqn_agent.py::test_agent_explores",
+  "tests/test_dqn_agent.py::test_agent_learns_from_batch",
+  "tests/test_dqn_agent.py::test_agent_selects_valid_action",
+  "tests/test_dqn_agent.py::test_target_network_initially_matches_policy",
+  "tests/test_dqn_agent.py::test_target_network_sync",
+  "tests/test_environment.py::test_invalid_action",
+  "tests/test_environment.py::test_observation_structure",
+  "tests/test_environment.py::test_reset",
+  "tests/test_environment.py::test_step_output",
+  "tests/test_environment.py::test_wall_collision",
+  "tests/test_replay_buffer.py::test_buffer_capacity",
+  "tests/test_replay_buffer.py::test_insufficient_samples",
+  "tests/test_replay_buffer.py::test_push_experience",
+  "tests/test_replay_buffer.py::test_sample_experiences",
+  "tests/test_state_encoder.py::test_encoded_state_shape",
+  "tests/test_state_encoder.py::test_encoded_state_values",
+  "tests/test_state_encoder.py::test_player_position_encoding"
+]
