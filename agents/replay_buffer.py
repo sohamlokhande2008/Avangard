@@ -14,9 +14,15 @@ class ReplayBuffer:
         action,
         reward,
         next_state,
-        next_valid_actions,
-        done
+        next_valid_actions=None,
+        done=False
     ):
+        # Backward-compatible support for the previous
+        # (state, action, reward, next_state, done) API.
+        if isinstance(next_valid_actions, (bool,)):
+            done = next_valid_actions
+            next_valid_actions = []
+
         experience = (
             state,
             action,

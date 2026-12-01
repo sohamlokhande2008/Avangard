@@ -63,6 +63,7 @@ def test_agent_learns_from_batch():
             1,
             1.0,
             next_state,
+            [0, 1, 2, 3],
             False
         ))
 
