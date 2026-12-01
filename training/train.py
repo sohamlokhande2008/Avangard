@@ -30,21 +30,23 @@ def train(
         state = encode_state(env.reset())
 
         episode_reward = 0
+        episode_losses = []
+        episode_updates = 0
         done = False
 
         while not done:
 
-            # Get valid actions for the current state
+            # Get valid actions
             valid_actions = env.get_valid_moves(env.player)
 
-            # Select an action
+            # Select action
             action = agent.select_action(
                 state,
                 epsilon=epsilon,
                 valid_actions=valid_actions
             )
 
-            # Perform the action
+            # Perform action
             next_state_raw, reward, terminated, truncated, info = (
                 env.step(action)
             )
@@ -52,14 +54,14 @@ def train(
             next_state = encode_state(next_state_raw)
             done = terminated or truncated
 
-            # Get valid actions for the next state
+            # Get valid actions for next state
             next_valid_actions = (
                 env.get_valid_moves(env.player)
                 if not done
                 else []
             )
 
-            # Store all six experience values
+            # Store experience
             replay_buffer.push(
                 state,
                 action,
@@ -73,19 +75,30 @@ def train(
             episode_reward += reward
             total_steps += 1
 
-            # Train after collecting enough experiences
+            # Train the agent
             if len(replay_buffer) >= max(batch_size, warmup_steps):
-                batch = replay_buffer.sample(batch_size)
-                agent.learn(batch)
 
-            # Synchronize target network periodically
+                batch = replay_buffer.sample(batch_size)
+                loss = agent.learn(batch)
+
+                episode_losses.append(loss)
+                episode_updates += 1
+
+            # Update target network
             if total_steps % target_update_frequency == 0:
                 agent.sync_target_network()
 
-        # Reduce exploration
+        # Decay exploration
         epsilon = max(
             epsilon_min,
             epsilon * epsilon_decay
+        )
+
+        # Calculate average loss
+        avg_loss = (
+            sum(episode_losses) / len(episode_losses)
+            if episode_losses
+            else 0.0
         )
 
         print(
@@ -94,7 +107,9 @@ def train(
             f"Lives: {info['lives']} | "
             f"Pellets left: {info['remaining_pellets']:3d} | "
             f"Reward: {episode_reward:8.2f} | "
-            f"Epsilon: {epsilon:.3f}"
+            f"Epsilon: {epsilon:.3f} | "
+            f"Avg Loss: {avg_loss:.4f} | "
+            f"Updates: {episode_updates:4d}"
         )
 
     # Save trained model

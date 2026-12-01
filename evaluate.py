@@ -8,6 +8,7 @@ from environment.state_encoder import encode_state
 from agents.dqn import DQNAgent
 
 
+
 def run_benchmark(use_trained=True, num_episodes=20):
 
     env = PacmanEnv()
@@ -19,7 +20,6 @@ def run_benchmark(use_trained=True, num_episodes=20):
             map_location=agent.device,
             weights_only=True
         )
-
         agent.policy_net.load_state_dict(checkpoint)
         agent.policy_net.eval()
 
@@ -28,9 +28,13 @@ def run_benchmark(use_trained=True, num_episodes=20):
 
     for episode in range(num_episodes):
 
-        # Reproducible environment randomness
-        random.seed(20000 + episode)
-        np.random.seed(20000 + episode)
+        episode_seed = 20000 + episode
+
+        # Environment randomness: ghost movement
+        random.seed(episode_seed)
+
+        # Separate randomness for the random baseline
+        policy_rng = random.Random(episode_seed + 100000)
 
         state = encode_state(env.reset())
         done = False
@@ -39,11 +43,14 @@ def run_benchmark(use_trained=True, num_episodes=20):
 
             valid_actions = env.get_valid_moves(env.player)
 
-            action = agent.select_action(
-                state,
-                epsilon=0.0 if use_trained else 1.0,
-                valid_actions=valid_actions
-            )
+            if use_trained:
+                action = agent.select_action(
+                    state,
+                    epsilon=0.0,
+                    valid_actions=valid_actions
+                )
+            else:
+                action = policy_rng.choice(valid_actions)
 
             next_state, reward, terminated, truncated, info = (
                 env.step(action)
