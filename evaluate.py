@@ -1,29 +1,108 @@
+
+import random
 import numpy as np
 import torch
+
 from environment.pacman_env import PacmanEnv
+from environment.state_encoder import encode_state
 from agents.dqn import DQNAgent
 
-def run_benchmark(use_trained: bool, num_seeds: int = 1100):
+
+def run_benchmark(use_trained=True, num_episodes=20):
+
     env = PacmanEnv()
-    agent = DQNAgent(state_dim=20, action_dim=4)
+    agent = DQNAgent()
+
     if use_trained:
-        agent.policy_net.load_state_dict(torch.load("models/pacman_dqn.pth", map_location=agent.device))
+        checkpoint = torch.load(
+            "models/pacman_dqn.pth",
+            map_location=agent.device,
+            weights_only=True
+        )
+
+        agent.policy_net.load_state_dict(checkpoint)
         agent.policy_net.eval()
 
     scores = []
-    for seed in range(20000, 20000 + num_seeds):
-        state, _ = env.reset(seed=seed)
+    remaining_pellets = []
+
+    for episode in range(num_episodes):
+
+        # Reproducible environment randomness
+        random.seed(20000 + episode)
+        np.random.seed(20000 + episode)
+
+        state = encode_state(env.reset())
         done = False
+
         while not done:
-            valid_actions = env.get_valid_actions()
-            action = agent.select_action(state, epsilon=0.03 if use_trained else 1.0, valid_actions=valid_actions)
-            state, _, terminated, truncated, info = env.step(action)
+
+            valid_actions = env.get_valid_moves(env.player)
+
+            action = agent.select_action(
+                state,
+                epsilon=0.0 if use_trained else 1.0,
+                valid_actions=valid_actions
+            )
+
+            next_state, reward, terminated, truncated, info = (
+                env.step(action)
+            )
+
+            state = encode_state(next_state)
             done = terminated or truncated
+
         scores.append(info["score"])
-    return float(np.mean(scores)), float(np.min(scores)), float(np.max(scores))
+        remaining_pellets.append(info["remaining_pellets"])
+
+        print(
+            f"Episode {episode + 1:2d}/{num_episodes} | "
+            f"Score: {info['score']:4d} | "
+            f"Pellets left: {info['remaining_pellets']:3d}"
+        )
+
+    return {
+        "average_score": float(np.mean(scores)),
+        "minimum_score": float(np.min(scores)),
+        "maximum_score": float(np.max(scores)),
+        "average_pellets_left": float(np.mean(remaining_pellets))
+    }
+
+
 
 if __name__ == "__main__":
-    rand_mean, rand_min, rand_max = run_benchmark(use_trained=False, num_seeds=1100)
-    dqn_mean, dqn_min, dqn_max = run_benchmark(use_trained=True, num_seeds=1100)
-    print(f"Random Baseline (1,100 seeds) -> Avg: {rand_mean:.1f} | Min: {rand_min:.0f} | Max: {rand_max:.0f}")
-    print(f"Trained DQN     (1,100 seeds) -> Avg: {dqn_mean:.1f} | Min: {dqn_min:.0f} | Max: {dqn_max:.0f}")
+
+    print("\nEvaluating random baseline...")
+    random_results = run_benchmark(
+        use_trained=False,
+        num_episodes=20
+    )
+
+    print("\nEvaluating trained DQN...")
+    dqn_results = run_benchmark(
+        use_trained=True,
+        num_episodes=20
+    )
+
+    print("\n========== COMPARISON ==========")
+
+    print(
+        f"Random baseline average: "
+        f"{random_results['average_score']:.2f}"
+    )
+
+    print(
+        f"Trained DQN average:     "
+        f"{dqn_results['average_score']:.2f}"
+    )
+
+    print(
+        f"Random pellets left:     "
+        f"{random_results['average_pellets_left']:.2f}"
+    )
+
+    print(
+        f"DQN pellets left:        "
+        f"{dqn_results['average_pellets_left']:.2f}"
+    )
+

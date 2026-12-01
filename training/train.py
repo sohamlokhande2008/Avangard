@@ -34,31 +34,38 @@ def train(
 
         while not done:
 
-            # Select an action
+            # Get valid actions for the current state
             valid_actions = env.get_valid_moves(env.player)
 
+            # Select an action
             action = agent.select_action(
-                    state,
-                    epsilon=epsilon,
-                    valid_actions=valid_actions
+                state,
+                epsilon=epsilon,
+                valid_actions=valid_actions
             )
 
-
             # Perform the action
-            next_state, reward, terminated, truncated, info = (
+            next_state_raw, reward, terminated, truncated, info = (
                 env.step(action)
             )
 
-            next_state = encode_state(next_state)
-
+            next_state = encode_state(next_state_raw)
             done = terminated or truncated
 
-            # Store experience
+            # Get valid actions for the next state
+            next_valid_actions = (
+                env.get_valid_moves(env.player)
+                if not done
+                else []
+            )
+
+            # Store all six experience values
             replay_buffer.push(
                 state,
                 action,
                 reward,
                 next_state,
+                next_valid_actions,
                 done
             )
 
@@ -66,7 +73,7 @@ def train(
             episode_reward += reward
             total_steps += 1
 
-            # Train the agent after collecting enough experiences
+            # Train after collecting enough experiences
             if len(replay_buffer) >= max(batch_size, warmup_steps):
                 batch = replay_buffer.sample(batch_size)
                 agent.learn(batch)
@@ -75,7 +82,7 @@ def train(
             if total_steps % target_update_frequency == 0:
                 agent.sync_target_network()
 
-        # Reduce exploration over time
+        # Reduce exploration
         epsilon = max(
             epsilon_min,
             epsilon * epsilon_decay
