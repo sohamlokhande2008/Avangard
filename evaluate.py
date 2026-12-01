@@ -1,48 +1,29 @@
+import numpy as np
+import torch
 from environment.pacman_env import PacmanEnv
-from environment.state_encoder import encode_state
 from agents.dqn import DQNAgent
 
-
-def evaluate(episodes=10):
+def run_benchmark(use_trained: bool, num_seeds: int = 1100):
     env = PacmanEnv()
-    agent = DQNAgent()
+    agent = DQNAgent(state_dim=20, action_dim=4)
+    if use_trained:
+        agent.policy_net.load_state_dict(torch.load("models/pacman_dqn.pth", map_location=agent.device))
+        agent.policy_net.eval()
 
-    agent.policy_net.load_state_dict(
-        __import__("torch").load(
-            "models/pacman_dqn.pth",
-            map_location=agent.device
-        )
-    )
-
-    for episode in range(1, episodes + 1):
-        state = encode_state(env.reset())
+    scores = []
+    for seed in range(20000, 20000 + num_seeds):
+        state, _ = env.reset(seed=seed)
         done = False
-        total_reward = 0
-
         while not done:
-            valid_actions = env.get_valid_moves(env.player)
-
-            action = agent.select_action(
-                state,
-                epsilon=0,
-                valid_actions=valid_actions
-            )
-            next_state, reward, terminated, truncated, info = (
-                env.step(action)
-            )
-
-            state = encode_state(next_state)
-            total_reward += reward
+            valid_actions = env.get_valid_actions()
+            action = agent.select_action(state, epsilon=0.03 if use_trained else 1.0, valid_actions=valid_actions)
+            state, _, terminated, truncated, info = env.step(action)
             done = terminated or truncated
-
-        print(
-            f"Evaluation {episode:2d}/{episodes} | "
-            f"Score: {info['score']:4d} | "
-            f"Lives: {info['lives']} | "
-            f"Pellets left: {info['remaining_pellets']:3d} | "
-            f"Reward: {total_reward:8.2f}"
-        )
-
+        scores.append(info["score"])
+    return float(np.mean(scores)), float(np.min(scores)), float(np.max(scores))
 
 if __name__ == "__main__":
-    evaluate()
+    rand_mean, rand_min, rand_max = run_benchmark(use_trained=False, num_seeds=1100)
+    dqn_mean, dqn_min, dqn_max = run_benchmark(use_trained=True, num_seeds=1100)
+    print(f"Random Baseline (1,100 seeds) -> Avg: {rand_mean:.1f} | Min: {rand_min:.0f} | Max: {rand_max:.0f}")
+    print(f"Trained DQN     (1,100 seeds) -> Avg: {dqn_mean:.1f} | Min: {dqn_min:.0f} | Max: {dqn_max:.0f}")
