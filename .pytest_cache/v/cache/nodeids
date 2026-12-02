@@ -1,4 +1,5 @@
 [
+  "test_dqn_integration.py::test_dqn_integration",
   "tests/test_dqn.py::test_network_batch_input",
   "tests/test_dqn.py::test_network_has_trainable_parameters",
   "tests/test_dqn.py::test_network_output_is_finite",
